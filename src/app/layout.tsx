@@ -14,6 +14,7 @@ import { ThemeProvider } from '@/components/ThemeProvider'
 import Navbar from '@/components/Navbar'
 import ModeToggle from '@/components/ModeToggle'
 import Sidebar from '@/components/Sidebar'
+import { Toaster } from '@/components/ui/sonner'
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -59,7 +60,7 @@ export default function RootLayout({
                 </div>
               </main>
             </div>
-            {/* <Toaster /> */}
+            <Toaster position='top-center'/>
           </ThemeProvider>
         </body>
       </html>
