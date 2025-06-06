@@ -136,6 +136,7 @@ export async function toggleLike(postId: string) {
         }
 
         revalidatePath("/")
+        revalidatePath("/notifications")
         return { success: true }
     } catch (error) {
         console.log("[TOGGLE_LIKE_ERROR]", error);
@@ -147,6 +148,7 @@ export async function createComment(postId:string, content: string) {
     try {
         const userId = await getDbUserId();
         if (!userId) return;
+        if (!content) throw new Error("Comment cannot be empty")
         
         // check if post exists
         const post = await prisma.post.findUnique({
@@ -173,7 +175,8 @@ export async function createComment(postId:string, content: string) {
                         type: "COMMENT",
                         userId: post.authorId,
                         creatorId: userId,
-                        postId
+                        postId,
+                        commentId: newComment.id
                     }
                 })
             }
