@@ -12,6 +12,14 @@ import { createComment, deletePost, getPosts, toggleLike } from '@/action/post.a
 import { Textarea, TextareaWithButton } from './ui/textarea'
 import { toast } from 'sonner'
 import DeleteAltertDialog from './DeleteAltertDialog'
+import {
+  Dialog,
+  DialogTrigger,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogClose,
+} from './ui/dialog'
 
 type Posts = Awaited<ReturnType<typeof getPosts>>
 type Post = Posts[number]
@@ -111,11 +119,26 @@ function PostCard({ post, dbUserId }: { post: Post, dbUserId: string | null }) {
                     </div>
 
                     {/* POST IMAGE */}
-                    {post.image && (
-                        <div className="rounded-lg overflow-hidden">
-                            <img src={post.image} alt="Post content" className="w-full h-auto object-cover" />
-                        </div>
-                    )}
+                    <Dialog>
+                      <DialogTrigger asChild>
+                        <img
+                          src={post.image ?? ""}
+                          alt="Post content"
+                          className="w-full max-w-md max-h-80 object-contain rounded-lg cursor-pointer mx-auto"
+                        />
+                      </DialogTrigger>
+                      <DialogContent className="max-w-5xl max-h-[95vh] p-4 overflow-y-auto overflow-x-hidden">
+                        <DialogHeader>
+                          <DialogTitle>Image Preview</DialogTitle>
+                          <DialogClose className="absolute top-3 right-3" />
+                        </DialogHeader>
+                        <img
+                          src={post.image ?? ""}
+                          alt="Post content"
+                          className="w-full h-full object-contain mx-auto"
+                        />
+                      </DialogContent>
+                    </Dialog>
 
                     {/* LIKE & COMMENT BUTTONS */}
                     <div className="flex items-center pt-2 space-x-4">

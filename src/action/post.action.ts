@@ -4,26 +4,42 @@ import { currentUser } from "@clerk/nextjs/server";
 import { getDbUserId } from "./user.action";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import cloudinary from "@/lib/cloudinary";
 
-export default async function createPost(content: string, image: string) {
+export default async function createPost(content: string, imageData?: string | null, gifUrl?: string | null) {
     try {
         const userId = await getDbUserId();
+        if (!userId) return;
 
-        if (!userId) return
+        console.log("gifUrl", gifUrl)
 
+        let uploadedImageUrl = "";
+        let uploadedImagePublicId = "";
+
+        // Upload image to Cloudinary if imageData is provided
+        if (imageData) {
+            const uploadResult = await cloudinary.uploader.upload(imageData, {
+                folder: "twitter_clone_posts", // optional: to organize in Cloudinary
+            });
+            uploadedImageUrl = uploadResult.secure_url;
+            uploadedImagePublicId = uploadResult.public_id;
+        }
+
+        // Save post in DB
         const post = await prisma.post.create({
             data: {
                 authorId: userId,
                 content,
-                image
-            }
-        })
+                image: uploadedImageUrl,
+                imagePublicId: uploadedImagePublicId
+            },
+        });
 
-        revalidatePath("/")
-        return { success: true, post }
+        revalidatePath("/");
+        return { success: true, post };
     } catch (error) {
         console.log("[CREATE_POST_ERROR]", error);
-        return { success: false, error: "Failed to create post" }
+        return { success: false, error: "Failed to create post" };
     }
 }
 
@@ -200,12 +216,18 @@ export async function deletePost(postId: string) {
 
         const post = await prisma.post.findUnique({
             where: { id: postId },
-            select: { authorId: true }
+            select: { authorId: true, imagePublicId: true }
         })
 
         if (!post) throw new Error("Post not found")
         if (post.authorId !== userId) throw new Error("You cannot delete this post")
         
+        // delete image from cloudinary
+        if (post.imagePublicId) {
+            await cloudinary.uploader.destroy(post.imagePublicId)
+        }
+    
+        // delete post
         await prisma.post.delete({
             where: { id: postId }
         })

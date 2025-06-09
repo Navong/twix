@@ -15,6 +15,7 @@ import Navbar from '@/components/Navbar'
 import ModeToggle from '@/components/ModeToggle'
 import Sidebar from '@/components/Sidebar'
 import { Toaster } from '@/components/ui/sonner'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -38,7 +39,7 @@ export default function RootLayout({
 }>) {
   return (
     <ClerkProvider>
-          <html lang="en" suppressHydrationWarning>
+      <html lang="en" suppressHydrationWarning >
         <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
           <ThemeProvider
             attribute="class"
@@ -55,15 +56,18 @@ export default function RootLayout({
                     <div className="hidden lg:block lg:col-span-3">
                       <Sidebar />
                     </div>
-                    <div className="lg:col-span-9">{children}</div>
+                    <div className="lg:col-span-9">
+                      {children}
+                    </div>
                   </div>
                 </div>
               </main>
             </div>
-            <Toaster position='top-center'/>
+            <Toaster position='top-center' />
           </ThemeProvider>
         </body>
       </html>
     </ClerkProvider>
+
   )
 }

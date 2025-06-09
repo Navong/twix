@@ -90,7 +90,7 @@ export async function getRandomUsers() {
                         }
                     }
                 ]
-            }, 
+            },
             select: {
                 id: true,
                 name: true,
@@ -158,12 +158,13 @@ export async function toggleFollow(targetUserId: string) {
                     }
                 })
             ])
-
-            revalidatePath('/')
-            return { success: true }
         }
-    } catch (error) {    
+
+        revalidatePath('/')
+        return { success: true }
+
+    } catch (error) {
         console.log("[TOGGLE_FOLLOW_ERROR]", error);
-        return { success: false , error: "Failed to toggle follow"}
+        return { success: false, error: "Failed to toggle follow" }
     }
 }
