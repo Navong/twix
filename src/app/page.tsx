@@ -7,11 +7,14 @@ import { currentUser } from "@clerk/nextjs/server";
 
 
 export default async function Home() {
-  const user = await currentUser();
-  const posts = await getPosts();
-  const dbUserId = await getDbUserId();
+  
+  const [user, posts, dbUserId] = await Promise.all([
+    currentUser(),
+    getPosts(),
+    getDbUserId()
+  ]);
 
-  if (!dbUserId) return;
+  // if (!dbUserId) return;
   
   // console.log(posts);
   return (
@@ -21,7 +24,7 @@ export default async function Home() {
 
         <div className="space-y-6">
           {posts.map((post) => (
-            <PostCard key={post.id} post={post} dbUserId={dbUserId} />
+            <PostCard key={post.id} post={post} dbUserId={dbUserId ?? ""} />
           ))}
         </div>
       </div>

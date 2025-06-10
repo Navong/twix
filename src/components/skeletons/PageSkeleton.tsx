@@ -10,10 +10,16 @@ export default function PageSkeleton() {
         <div className="border rounded-lg p-4 animate-pulse space-y-4">
           <div className="flex space-x-4">
             <div className="w-10 h-10 bg-muted rounded-full" />
-            <div className="flex-1 space-y-2">
-              <div className="h-4 bg-muted rounded w-2/3" />
-              <div className="h-4 bg-muted rounded w-full" />
+            <div className="flex-1">
+              <div className="h-20 bg-muted rounded" />
             </div>
+          </div>
+          <div className="flex justify-between pt-2">
+            <div className="space-x-2 flex">
+              <div className="w-20 h-8 bg-muted rounded" />
+              <div className="w-20 h-8 bg-muted rounded" />
+            </div>
+            <div className="w-24 h-9 bg-muted rounded" />
           </div>
         </div>
 

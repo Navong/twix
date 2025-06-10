@@ -11,8 +11,6 @@ export default async function createPost(content: string, imageData?: string | n
         const userId = await getDbUserId();
         if (!userId) return;
 
-        console.log("gifUrl", gifUrl)
-
         let uploadedImageUrl = "";
         let uploadedImagePublicId = "";
 

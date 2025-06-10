@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { getProfileByUsername, getUserPosts, updateProfile } from '@/action/profile.action';
 import { toggleFollow } from '@/action/user.action';
 import { SignInButton, useUser } from '@clerk/nextjs';
@@ -35,6 +35,10 @@ function ProfilePageClient({ user, posts, likedPosts, isFollowing: initialIsFoll
     const [showEditDialog, setShowEditDialog] = useState(false);
     const [isFollowing, setIsFollowing] = useState(initialIsFollowing);
     const [isUpdatingFollow, setIsUpdatingFollow] = useState(false);
+
+    useEffect(() => {
+        setIsFollowing(initialIsFollowing);
+    }, [initialIsFollowing]);
 
 
     const [editForm, setEditForm] = useState({

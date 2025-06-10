@@ -5,7 +5,7 @@ import { Card, CardContent } from './ui/card'
 import Link from 'next/link'
 import { Avatar, AvatarImage } from './ui/avatar'
 import { Button } from './ui/button'
-import { HeartIcon, LogInIcon, MessageCircleIcon } from 'lucide-react'
+import { HeartIcon, LogInIcon, MessageCircleIcon, PencilIcon, TrashIcon } from 'lucide-react'
 import { SignInButton, useUser } from '@clerk/nextjs'
 import { formatDistanceToNow } from "date-fns";
 import { createComment, deletePost, getPosts, toggleLike, editPost, editComment, deleteComment } from '@/action/post.action'
@@ -13,12 +13,12 @@ import { TextareaWithButton } from './ui/textarea'
 import { toast } from 'sonner'
 import DeleteAltertDialog from './DeleteAltertDialog'
 import {
-  Dialog,
-  DialogTrigger,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogClose,
+    Dialog,
+    DialogTrigger,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogClose,
 } from './ui/dialog'
 import CreatePost from './CreatePost';
 
@@ -119,7 +119,13 @@ function PostCard({ post, dbUserId }: { post: Post, dbUserId: string | null }) {
                                         <DeleteAltertDialog isDeleting={isDeleting} onDelete={handleDeletePost} />
                                         <Dialog open={isEditingPost} onOpenChange={setIsEditingPost}>
                                             <DialogTrigger asChild>
-                                                <Button variant="ghost" size="sm" className="text-sm">Edit</Button>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="text-muted-foreground hover:text-blue-500 -mr-2"
+                                                >
+                                                    <PencilIcon className="size-4" />
+                                                </Button>
                                             </DialogTrigger>
                                             <DialogContent>
                                                 <DialogHeader>
@@ -143,26 +149,28 @@ function PostCard({ post, dbUserId }: { post: Post, dbUserId: string | null }) {
                     </div>
 
                     {/* POST IMAGE */}
-                    <Dialog>
-                      <DialogTrigger asChild>
-                        <img
-                          src={post.image ?? ""}
-                          alt="Post content"
-                          className="w-full max-w-md max-h-80 object-contain rounded-lg cursor-pointer mx-auto"
-                        />
-                      </DialogTrigger>
-                      <DialogContent className="max-w-5xl max-h-[95vh] p-4 overflow-y-auto overflow-x-hidden">
-                        <DialogHeader>
-                          <DialogTitle>Image Preview</DialogTitle>
-                          <DialogClose className="absolute top-3 right-3" />
-                        </DialogHeader>
-                        <img
-                          src={post.image ?? ""}
-                          alt="Post content"
-                          className="w-full h-full object-contain mx-auto"
-                        />
-                      </DialogContent>
-                    </Dialog>
+                    {post.image && (
+                        <Dialog>
+                            <DialogTrigger asChild>
+                                <img
+                                    src={post.image}
+                                    alt="Post content"
+                                    className="w-full max-w-md max-h-80 object-contain rounded-lg cursor-pointer mx-auto"
+                                />
+                            </DialogTrigger>
+                            <DialogContent className="max-w-5xl max-h-[95vh] p-4 overflow-y-auto overflow-x-hidden">
+                                <DialogHeader>
+                                    <DialogTitle>Image Preview</DialogTitle>
+                                    <DialogClose className="absolute top-3 right-3" />
+                                </DialogHeader>
+                                <img
+                                    src={post.image}
+                                    alt="Post content"
+                                    className="w-full h-full object-contain mx-auto"
+                                />
+                            </DialogContent>
+                        </Dialog>
+                    )}
 
                     {/* LIKE & COMMENT BUTTONS */}
                     <div className="flex items-center pt-2 space-x-4">
@@ -281,7 +289,7 @@ function CommentItem({ comment, dbUserId }: { comment: Post['comments'][number],
 
     return (
         <div className="flex space-x-3">
-            <Avatar className="size-8 flex-shrink-0">
+            <Avatar className="size-5 flex-shrink-0">
                 <AvatarImage src={comment.author.image ?? "/avatar.png"} />
             </Avatar>
             <div className="flex-1 min-w-0">
@@ -295,14 +303,19 @@ function CommentItem({ comment, dbUserId }: { comment: Post['comments'][number],
                         {formatDistanceToNow(new Date(comment.createdAt))} ago
                     </span>
                 </div>
-                <p className="text-sm break-words">{comment.content}</p>
-
-                {isCommentAuthor && (
-                    <div className="flex space-x-2 mt-1">
-                        <Button size="sm" variant="ghost" onClick={() => setIsEditingComment(true)}>Edit</Button>
-                        <Button size="sm" variant="ghost" onClick={handleDeleteComment}>Delete</Button>
-                    </div>
-                )}
+                <div className="flex justify-between items-start gap-2">
+                    <p className="text-sm break-words pt-2">{comment.content}</p>
+                    {isCommentAuthor && (
+                        <div className="flex space-x-2 mt-1">
+                            <Button size="xs" variant="ghost" onClick={() => setIsEditingComment(true)}>
+                                <PencilIcon className="size-3" />
+                            </Button>
+                            <Button size="xs" variant="ghost" onClick={handleDeleteComment}>
+                                <TrashIcon className="size-3" />
+                            </Button>
+                        </div>
+                    )}
+                </div>
 
                 <Dialog open={isEditingComment} onOpenChange={setIsEditingComment}>
                     <DialogContent>

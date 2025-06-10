@@ -161,6 +161,7 @@ export async function toggleFollow(targetUserId: string) {
         }
 
         revalidatePath('/')
+        revalidatePath(`/profile/${targetUserId}`)
         return { success: true }
 
     } catch (error) {

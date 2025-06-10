@@ -4,7 +4,7 @@ import WhoToFollow from '@/components/WhoToFollow';
 import { notFound } from 'next/navigation';
 import React from 'react'
 
-export async function generateMetadata({ params }: { params: { username: string } }) {
+export async function generateMetadata({ params }: { params: Promise<{ username: string }> }) {
     const user = await getProfileByUsername((await params).username);
     if (!user) return;
     return {
@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: { params: { username: string 
 
 }
 
-async function ProfilePageServer({ params }: { params: { username: string } }) {
+async function ProfilePageServer({ params }: { params: Promise<{ username: string }> }) {
     const user = await getProfileByUsername((await params).username);
     if (!user) return notFound();
 
