@@ -5,11 +5,11 @@ import { Card, CardContent } from './ui/card'
 import Link from 'next/link'
 import { Avatar, AvatarImage } from './ui/avatar'
 import { Button } from './ui/button'
-import { HeartIcon, LogInIcon, MessageCircleIcon, SendIcon } from 'lucide-react'
+import { HeartIcon, LogInIcon, MessageCircleIcon } from 'lucide-react'
 import { SignInButton, useUser } from '@clerk/nextjs'
-import { formatDistanceToNow, set } from "date-fns";
+import { formatDistanceToNow } from "date-fns";
 import { createComment, deletePost, getPosts, toggleLike } from '@/action/post.action'
-import { Textarea, TextareaWithButton } from './ui/textarea'
+import { TextareaWithButton } from './ui/textarea'
 import { toast } from 'sonner'
 import DeleteAltertDialog from './DeleteAltertDialog'
 import {

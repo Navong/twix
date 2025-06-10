@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import { getDbUserId } from "./user.action";
+import { get } from "http";
 
 export async function getProfileByUsername(username: string) {
     try {
@@ -90,8 +91,8 @@ export async function getUserPosts(userId: string) {
 }
 export async function updateProfile(formData: FormData) {
     try {
-        const { userId : clerkId } = await auth();
-        if (!clerkId) throw new Error("Unauthorized");
+        const userId = await getDbUserId();
+        if (!userId) throw new Error("Unauthorized");
 
         const name = formData.get("name") as string;
         const bio = formData.get("bio") as string;
@@ -100,7 +101,7 @@ export async function updateProfile(formData: FormData) {
 
         const user = await prisma.user.update({
             where: {
-                id: clerkId
+                id: userId
             },
             data: {
                 name,

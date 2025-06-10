@@ -1,8 +1,7 @@
 "use client"
 
 import React, { useState } from 'react';
-import { getPosts } from '@/action/post.action';
-import { getProfileByUsername, updateProfile } from '@/action/profile.action';
+import { getProfileByUsername, getUserPosts, updateProfile } from '@/action/profile.action';
 import { toggleFollow } from '@/action/user.action';
 import { SignInButton, useUser } from '@clerk/nextjs';
 import { toast } from 'sonner';
@@ -22,7 +21,7 @@ import { CalendarIcon, EditIcon, FileTextIcon, HeartIcon, LinkIcon, MapPinIcon }
 import PostCard from './PostCard';
 
 type User = Awaited<ReturnType<typeof getProfileByUsername>>;
-type Posts = Awaited<ReturnType<typeof getPosts>>;
+type Posts = Awaited<ReturnType<typeof getUserPosts>>;
 
 interface ProfilePageClientProps {
     user: NonNullable<User>,
@@ -60,20 +59,33 @@ function ProfilePageClient({ user, posts, likedPosts, isFollowing: initialIsFoll
 
     const formattedDate = format(new Date(user.createdAt), "MMMM yyyy");
     const handleEditSubmit = async () => {
-        const formData = new FormData();
-        Object.entries(editForm).forEach(([key, value]) => {
-            formData.append(key, value);
-        })
+        // setIsSaving(true);
+        try {
+            const formData = new FormData();
+            Object.entries(editForm).forEach(([key, value]) => {
+                formData.append(key, value);
+            });
 
-        const result = await updateProfile(formData);
-        if (result?.success) {
-            toast.success("Profile updated successfully");
-            setShowEditDialog(false);
+            const result = await updateProfile(formData);
+
+            console.log("Update result:", result); // Debug log
+
+            if (result?.success) {
+                toast.success("Profile updated successfully");
+                setShowEditDialog(false);
+            } else {
+                toast.error(result.error || "Failed to update profile");
+            }
+        } catch (error) {
+            console.error("Error updating profile:", error);
+            toast.error("An error occurred while updating profile");
+        } finally {
+            // setIsSaving(false);
         }
     };
-    
+
     const isOwnProfile =
-        currentUser?.username === user.username ||   
+        currentUser?.username === user.username ||
         currentUser?.emailAddresses[0].emailAddress.split("@")[0] === user.username;
 
     return (

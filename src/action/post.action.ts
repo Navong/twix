@@ -152,7 +152,6 @@ export async function toggleLike(postId: string) {
         }
 
         revalidatePath("/")
-        revalidatePath("/notifications")
         return { success: true }
     } catch (error) {
         console.log("[TOGGLE_LIKE_ERROR]", error);
@@ -221,7 +220,7 @@ export async function deletePost(postId: string) {
 
         if (!post) throw new Error("Post not found")
         if (post.authorId !== userId) throw new Error("You cannot delete this post")
-        
+         
         // delete image from cloudinary
         if (post.imagePublicId) {
             await cloudinary.uploader.destroy(post.imagePublicId)
