@@ -8,7 +8,7 @@ import { Button } from './ui/button'
 import { HeartIcon, LogInIcon, MessageCircleIcon } from 'lucide-react'
 import { SignInButton, useUser } from '@clerk/nextjs'
 import { formatDistanceToNow } from "date-fns";
-import { createComment, deletePost, getPosts, toggleLike } from '@/action/post.action'
+import { createComment, deletePost, getPosts, toggleLike, editPost, editComment, deleteComment } from '@/action/post.action'
 import { TextareaWithButton } from './ui/textarea'
 import { toast } from 'sonner'
 import DeleteAltertDialog from './DeleteAltertDialog'
@@ -20,6 +20,7 @@ import {
   DialogTitle,
   DialogClose,
 } from './ui/dialog'
+import CreatePost from './CreatePost';
 
 type Posts = Awaited<ReturnType<typeof getPosts>>
 type Post = Posts[number]
@@ -33,6 +34,8 @@ function PostCard({ post, dbUserId }: { post: Post, dbUserId: string | null }) {
     const [hasLiked, setHasLiked] = useState(false)
     const [optimisticLikes, setOptimisticLikes] = useState(post._count.likes)
     const [showComments, setShowComments] = useState(false)
+
+    const [isEditingPost, setIsEditingPost] = useState(false);
 
     useEffect(() => {
         setHasLiked(post.likes.some((like) => like.userId === dbUserId))
@@ -82,6 +85,7 @@ function PostCard({ post, dbUserId }: { post: Post, dbUserId: string | null }) {
         }
     }
 
+
     return (
         <Card className="overflow-hidden">
             <CardContent className="p-4 sm:px-6">
@@ -111,7 +115,27 @@ function PostCard({ post, dbUserId }: { post: Post, dbUserId: string | null }) {
                                 </div>
                                 {/* Check if current user is the post author */}
                                 {dbUserId === post.author.id && (
-                                    <DeleteAltertDialog isDeleting={isDeleting} onDelete={handleDeletePost} />
+                                    <div className="flex items-center space-x-2">
+                                        <DeleteAltertDialog isDeleting={isDeleting} onDelete={handleDeletePost} />
+                                        <Dialog open={isEditingPost} onOpenChange={setIsEditingPost}>
+                                            <DialogTrigger asChild>
+                                                <Button variant="ghost" size="sm" className="text-sm">Edit</Button>
+                                            </DialogTrigger>
+                                            <DialogContent>
+                                                <DialogHeader>
+                                                    <DialogTitle>Edit Post</DialogTitle>
+                                                </DialogHeader>
+                                                <CreatePost
+                                                    mode="edit"
+                                                    postId={post.id}
+                                                    initialContent={post.content ?? undefined}
+                                                    initialImageUrl={post.image && !post.image.includes("giphy") ? post.image : null}
+                                                    initialGifUrl={post.image && post.image.includes("giphy") ? post.image : null}
+                                                    onDone={() => setIsEditingPost(false)}
+                                                />
+                                            </DialogContent>
+                                        </Dialog>
+                                    </div>
                                 )}
                             </div>
                             <p className="mt-2 text-sm text-foreground break-words">{post.content}</p>
@@ -186,24 +210,7 @@ function PostCard({ post, dbUserId }: { post: Post, dbUserId: string | null }) {
                             <div className="space-y-4">
                                 {/* DISPLAY COMMENTS */}
                                 {post.comments.map((comment) => (
-                                    <div key={comment.id} className="flex space-x-3">
-                                        <Avatar className="size-8 flex-shrink-0">
-                                            <AvatarImage src={comment.author.image ?? "/avatar.png"} />
-                                        </Avatar>
-                                        <div className="flex-1 min-w-0">
-                                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                                <span className="font-medium text-sm">{comment.author.name}</span>
-                                                <span className="text-sm text-muted-foreground">
-                                                    @{comment.author.username}
-                                                </span>
-                                                <span className="text-sm text-muted-foreground">·</span>
-                                                <span className="text-sm text-muted-foreground">
-                                                    {formatDistanceToNow(new Date(comment.createdAt))} ago
-                                                </span>
-                                            </div>
-                                            <p className="text-sm break-words">{comment.content}</p>
-                                        </div>
-                                    </div>
+                                    <CommentItem key={comment.id} comment={comment} dbUserId={dbUserId} />
                                 ))}
                             </div>
 
@@ -245,3 +252,72 @@ function PostCard({ post, dbUserId }: { post: Post, dbUserId: string | null }) {
 }
 
 export default PostCard
+
+function CommentItem({ comment, dbUserId }: { comment: Post['comments'][number], dbUserId: string | null }) {
+    const isCommentAuthor = dbUserId === comment.author.id;
+    const [isEditingComment, setIsEditingComment] = useState(false);
+    const [editedCommentContent, setEditedCommentContent] = useState(comment.content);
+
+    const handleEditComment = async () => {
+        try {
+            const result = await editComment(comment.id, editedCommentContent);
+            if (result?.success) {
+                toast.success("Comment edited successfully");
+                setIsEditingComment(false);
+            }
+        } catch (error) {
+            toast.error("Failed to edit comment");
+        }
+    };
+
+    const handleDeleteComment = async () => {
+        try {
+            const result = await deleteComment(comment.id);
+            if (result?.success) toast.success("Comment deleted successfully");
+        } catch (error) {
+            toast.error("Failed to delete comment");
+        }
+    };
+
+    return (
+        <div className="flex space-x-3">
+            <Avatar className="size-8 flex-shrink-0">
+                <AvatarImage src={comment.author.image ?? "/avatar.png"} />
+            </Avatar>
+            <div className="flex-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="font-medium text-sm">{comment.author.name}</span>
+                    <span className="text-sm text-muted-foreground">
+                        @{comment.author.username}
+                    </span>
+                    <span className="text-sm text-muted-foreground">·</span>
+                    <span className="text-sm text-muted-foreground">
+                        {formatDistanceToNow(new Date(comment.createdAt))} ago
+                    </span>
+                </div>
+                <p className="text-sm break-words">{comment.content}</p>
+
+                {isCommentAuthor && (
+                    <div className="flex space-x-2 mt-1">
+                        <Button size="sm" variant="ghost" onClick={() => setIsEditingComment(true)}>Edit</Button>
+                        <Button size="sm" variant="ghost" onClick={handleDeleteComment}>Delete</Button>
+                    </div>
+                )}
+
+                <Dialog open={isEditingComment} onOpenChange={setIsEditingComment}>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Edit Comment</DialogTitle>
+                        </DialogHeader>
+                        <TextareaWithButton
+                            value={editedCommentContent}
+                            onChange={(e) => setEditedCommentContent(e.target.value)}
+                            onSubmit={handleEditComment}
+                            placeholder="Edit your comment..."
+                        />
+                    </DialogContent>
+                </Dialog>
+            </div>
+        </div>
+    );
+}

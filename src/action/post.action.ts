@@ -159,6 +159,91 @@ export async function toggleLike(postId: string) {
     }
 }
 
+export async function deletePost(postId: string) {
+    try {
+        const userId = await getDbUserId();
+
+        if (!userId) return;
+
+        const post = await prisma.post.findUnique({
+            where: { id: postId },
+            select: { authorId: true, imagePublicId: true }
+        })
+
+        if (!post) throw new Error("Post not found")
+        if (post.authorId !== userId) throw new Error("You cannot delete this post")
+         
+        // delete image from cloudinary
+        if (post.imagePublicId) {
+            await cloudinary.uploader.destroy(post.imagePublicId)
+        }
+    
+        // delete post
+        await prisma.post.delete({
+            where: { id: postId }
+        })
+
+        revalidatePath("/")
+        return { success: true }
+    } catch (error) {
+        console.log("[DELETE_POST_ERROR]", error);
+        return { success: false, error: "Failed to delete post" }
+    }
+}
+
+export async function editPost(postId: string, content: string, imageData?: string | null, gifUrl?: string | null) {
+    try {
+        const userId = await getDbUserId();
+        if (!userId) return { success: false, error: "Not authenticated" };
+
+        const post = await prisma.post.findUnique({
+            where: { id: postId },
+            select: { authorId: true, imagePublicId: true }
+        });
+
+        if (!post) throw new Error("Post not found");
+        if (post.authorId !== userId) throw new Error("You cannot edit this post");
+
+        let uploadedImageUrl = null;
+        let uploadedImagePublicId = null;
+
+        // If new imageData is provided, upload new image and delete old image
+        if (imageData) {
+            // Upload new image
+            const uploadResult = await cloudinary.uploader.upload(imageData, {
+                folder: "twitter_clone_posts",
+            });
+            uploadedImageUrl = uploadResult.secure_url;
+            uploadedImagePublicId = uploadResult.public_id;
+
+            // Delete old image if exists
+            if (post.imagePublicId) {
+                await cloudinary.uploader.destroy(post.imagePublicId);
+            }
+        } else {
+            // If no new image provided, keep old image info
+            uploadedImageUrl = undefined;
+            uploadedImagePublicId = undefined;
+        }
+
+        // Update post in DB
+        const updatedPost = await prisma.post.update({
+            where: { id: postId },
+            data: {
+                content,
+                ...(uploadedImageUrl !== undefined ? { image: uploadedImageUrl } : {}),
+                ...(uploadedImagePublicId !== undefined ? { imagePublicId: uploadedImagePublicId } : {})
+            }
+        });
+
+        revalidatePath("/");
+        return { success: true, post: updatedPost };
+    } catch (error) {
+        console.log("[EDIT_POST_ERROR]", error);
+        return { success: false, error: "Failed to edit post" };
+    }
+}
+
 export async function createComment(postId:string, content: string) {
     try {
         const userId = await getDbUserId();
@@ -207,34 +292,55 @@ export async function createComment(postId:string, content: string) {
     }
 }
 
-export async function deletePost(postId: string) {
+
+export async function  editComment(commentId: string, content: string) {
     try {
         const userId = await getDbUserId();
+        if (!userId) return { success: false, error: "Not authenticated" };
+        if (!content) throw new Error("Comment cannot be empty");
 
-        if (!userId) return;
+        const comment = await prisma.comment.findUnique({
+            where: { id: commentId },
+            select: { authorId: true }
+        });
 
-        const post = await prisma.post.findUnique({
-            where: { id: postId },
-            select: { authorId: true, imagePublicId: true }
-        })
+        if (!comment) throw new Error("Comment not found");
+        if (comment.authorId !== userId) throw new Error("You cannot edit this comment");
 
-        if (!post) throw new Error("Post not found")
-        if (post.authorId !== userId) throw new Error("You cannot delete this post")
-         
-        // delete image from cloudinary
-        if (post.imagePublicId) {
-            await cloudinary.uploader.destroy(post.imagePublicId)
-        }
-    
-        // delete post
-        await prisma.post.delete({
-            where: { id: postId }
-        })
+        const updatedComment = await prisma.comment.update({
+            where: { id: commentId },
+            data: { content }
+        });
 
-        revalidatePath("/")
-        return { success: true }
+        revalidatePath("/");
+        return { success: true, comment: updatedComment };
     } catch (error) {
-        console.log("[DELETE_POST_ERROR]", error);
-        return { success: false, error: "Failed to delete post" }
+        console.log("[EDIT_COMMENT_ERROR]", error);
+        return { success: false, error: "Failed to edit comment" };
+    }
+}
+
+export async function deleteComment(commentId: string) {
+    try {
+        const userId = await getDbUserId();
+        if (!userId) return { success: false, error: "Not authenticated" };
+
+        const comment = await prisma.comment.findUnique({
+            where: { id: commentId },
+            select: { authorId: true }
+        });
+
+        if (!comment) throw new Error("Comment not found");
+        if (comment.authorId !== userId) throw new Error("You cannot delete this comment");
+
+        await prisma.comment.delete({
+            where: { id: commentId }
+        });
+
+        revalidatePath("/");
+        return { success: true };
+    } catch (error) {
+        console.log("[DELETE_COMMENT_ERROR]", error);
+        return { success: false, error: "Failed to delete comment" };
     }
 }

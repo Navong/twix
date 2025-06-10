@@ -1,14 +1,14 @@
 "use client";
 
 import { useUser } from '@clerk/nextjs';
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { Card, CardContent } from './ui/card';
 import { Avatar } from './ui/avatar';
 import { AvatarImage } from '@radix-ui/react-avatar';
 import { Textarea } from './ui/textarea';
 import { Button } from './ui/button';
 import { ImageIcon, Loader2Icon, SendIcon } from 'lucide-react';
-import createPost from '@/action/post.action';
+import createPost, { editPost } from '@/action/post.action';
 import { toast } from 'sonner';
 import ImageUpload from './ImagePicker';
 import Image from 'next/image';
@@ -16,19 +16,40 @@ import { fileToBase64 } from '@/lib/utils';
 import GifPicker from './GifPicker';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 
-function CreatePost() {
+interface CreatePostProps {
+    mode?: 'create' | 'edit';
+    postId?: string;
+    initialContent?: string;
+    initialImageUrl?: string | null;
+    initialGifUrl?: string | null;
+    onDone?: () => void;
+}
+
+function CreatePost({ mode = 'create', postId, initialContent = "", initialImageUrl = null, initialGifUrl = null, onDone }: CreatePostProps) {
     const { user } = useUser();
-    const [content, setContent] = useState("");
-    const [imageUrl, setImageUrl] = useState("");
+    const [content, setContent] = useState(initialContent);
+    const [existingImageUrl, setExistingImageUrl] = useState<string | null>(initialImageUrl);
     const [isPosting, setIsPosting] = useState(false);
     const [imageFile, setImageFile] = useState<File | null>(null);
     const [showGifPicker, setShowGifPicker] = useState(false);
-    const [gifUrl, setGifUrl] = useState<string | null>(null);
+    const [gifUrl, setGifUrl] = useState<string | null>(initialGifUrl);
     const [showImageUpload, setShowImageUpload] = useState(false);
 
+    // Sync state when initialContent or initialImageUrl changes (in case props change)
+    useEffect(() => {
+        setContent(initialContent);
+    }, [initialContent]);
+
+    useEffect(() => {
+        setExistingImageUrl(initialImageUrl);
+    }, [initialImageUrl]);
+
+    useEffect(() => {
+        setGifUrl(initialGifUrl);
+    }, [initialGifUrl]);
 
     const handleSubmit = async () => {
-        if (!content.trim() && !imageFile && !gifUrl) return;
+        if (!content.trim() && !imageFile && !gifUrl && !existingImageUrl) return;
 
         setIsPosting(true);
         try {
@@ -36,22 +57,39 @@ function CreatePost() {
 
             if (imageFile) {
                 imageData = await fileToBase64(imageFile);
+            } else if (gifUrl) {
+                imageData = gifUrl;
+            } else if (existingImageUrl) {
+                imageData = existingImageUrl;
             }
 
-            const result = await createPost(content, imageData || gifUrl || null);
-            if (result?.success) {
-                setContent("");
-                setImageFile(null);
-                setGifUrl(null);
-                setShowImageUpload(false);
-                setShowGifPicker(false);
+            if (mode === 'edit' && postId) {
+                const result = await editPost(postId, content, imageData);
+                if (result?.success) {
+                    toast.success("Post updated successfully");
+                    if (onDone) onDone();
+                } else {
+                    toast.error("Failed to update post");
+                }
+            } else {
+                const result = await createPost(content, imageData || null);
+                if (result?.success) {
+                    setContent("");
+                    setImageFile(null);
+                    setGifUrl(null);
+                    setExistingImageUrl(null);
+                    setShowImageUpload(false);
+                    setShowGifPicker(false);
 
-                toast.success("Post created successfully");
+                    toast.success("Post created successfully");
+                } else {
+                    toast.error("Failed to create post");
+                }
             }
 
         } catch (error) {
-            console.error("Failed to create post", error);
-            toast.error("Failed to create post");
+            console.error("Failed to create/edit post", error);
+            toast.error(mode === 'edit' ? "Failed to update post" : "Failed to create post");
         } finally {
             setIsPosting(false);
         }
@@ -75,7 +113,28 @@ function CreatePost() {
                         />
                     </div>
 
-                    {gifUrl && (
+                    {existingImageUrl && !gifUrl && !imageFile && (
+                        <div className="relative border rounded-lg p-4 space-y-2">
+                            <img
+                                src={existingImageUrl}
+                                alt="Image Preview"
+                                width={200}
+                                height={200}
+                            />
+                            <Button
+                                type="button"
+                                className="absolute top-2 right-2 text-gray-500 hover:text-red-500 text-xl leading-none"
+                                onClick={() => {
+                                    setExistingImageUrl(null);
+                                }}
+                                disabled={isPosting}
+                            >
+                                &times;
+                            </Button>
+                        </div>
+                    )}
+
+                    {gifUrl && !imageFile && (
                         <div className="relative border rounded-lg p-4 space-y-2">
                             <img
                                 src={gifUrl}
@@ -88,7 +147,6 @@ function CreatePost() {
                                 className="absolute top-2 right-2 text-gray-500 hover:text-red-500 text-xl leading-none"
                                 onClick={() => {
                                     setGifUrl(null);
-                                    setShowImageUpload(false);
                                 }}
                                 disabled={isPosting}
                             >
@@ -124,7 +182,7 @@ function CreatePost() {
                                 size="sm"
                                 className="text-muted-foreground hover:text-primary"
                                 onClick={() => setShowImageUpload(!showImageUpload)}
-                                disabled={isPosting || !!gifUrl}
+                                disabled={isPosting || !!gifUrl || !!imageFile}
                             >
                                 <ImageIcon className="size-4 mr-2" />
                                 Photo
@@ -135,7 +193,7 @@ function CreatePost() {
                                 size="sm"
                                 className="text-muted-foreground hover:text-primary"
                                 onClick={() => setShowGifPicker(true)}
-                                disabled={isPosting || !!imageFile}
+                                disabled={isPosting || !!imageFile || !!existingImageUrl}
                             >
                                 GIF
                             </Button>
@@ -143,17 +201,17 @@ function CreatePost() {
                         <Button
                             className="flex items-center"
                             onClick={handleSubmit}
-                            disabled={(!content.trim() && !imageFile && !gifUrl) || isPosting}
+                            disabled={(!content.trim() && !imageFile && !gifUrl && !existingImageUrl) || isPosting}
                         >
                             {isPosting ? (
                                 <>
                                     <Loader2Icon className="size-4 mr-2 animate-spin" />
-                                    Posting...
+                                    {mode === 'edit' ? 'Updating...' : 'Posting...'}
                                 </>
                             ) : (
                                 <>
                                     <SendIcon className="size-4 mr-2" />
-                                    Post
+                                    {mode === 'edit' ? 'Update' : 'Post'}
                                 </>
                             )}
                         </Button>
@@ -170,6 +228,7 @@ function CreatePost() {
                     setImageFile(null);
                     setShowGifPicker(false);
                     setShowImageUpload(false);
+                    setExistingImageUrl(null);
                 }}
             />
             <Dialog open={showImageUpload} onOpenChange={setShowImageUpload}>
@@ -184,6 +243,7 @@ function CreatePost() {
                             setGifUrl(null);
                             setShowGifPicker(false);
                             setShowImageUpload(false);
+                            setExistingImageUrl(null);
                         }}
                     />
                 </DialogContent>
