@@ -1,14 +1,15 @@
 "use client"
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, memo, useCallback } from 'react'
 import { Card, CardContent } from './ui/card'
 import Link from 'next/link'
+import Image from 'next/image'
 import { Avatar, AvatarImage } from './ui/avatar'
 import { Button } from './ui/button'
 import { HeartIcon, LogInIcon, MessageCircleIcon, PencilIcon, TrashIcon } from 'lucide-react'
 import { SignInButton, useUser } from '@clerk/nextjs'
 import { formatDistanceToNow } from "date-fns";
-import { createComment, deletePost, getPosts, toggleLike, editPost, editComment, deleteComment } from '@/action/post.action'
+import { createComment, deletePost, getPosts, toggleLike, editComment, deleteComment } from '@/action/post.action'
 import { TextareaWithButton } from './ui/textarea'
 import { toast } from 'sonner'
 import DeleteAltertDialog from './DeleteAltertDialog'
@@ -20,10 +21,40 @@ import {
     DialogTitle,
     DialogClose,
 } from './ui/dialog'
-import CreatePost from './CreatePost';
+import dynamic from 'next/dynamic'
+
+// Dynamically import CreatePost only when needed (for edit mode)
+const CreatePost = dynamic(() => import('./CreatePost'), {
+    loading: () => <div className="animate-pulse h-32 bg-muted rounded-lg" />,
+})
 
 type Posts = Awaited<ReturnType<typeof getPosts>>
 type Post = Posts[number]
+
+// Optimized PostImage component with proper sizing and lazy loading
+const PostImage = memo(function PostImage({ src, alt, className, priority = false }: { 
+    src: string
+    alt: string
+    className?: string
+    priority?: boolean
+}) {
+    // Check if it's a GIF (from Giphy)
+    const isGif = src.includes('giphy.com')
+    
+    return (
+        <Image
+            src={src}
+            alt={alt}
+            width={448}
+            height={320}
+            className={className}
+            loading={priority ? "eager" : "lazy"}
+            placeholder="blur"
+            blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAIAAoDASIAAhEBAxEB/8QAFgABAQEAAAAAAAAAAAAAAAAAAAUH/8QAIhAAAgEDAwUBAAAAAAAAAAAAAQIDAAQRBRIhBhMiMUFR/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAZEQACAwEAAAAAAAAAAAAAAAABAgADESH/2gAMAwEAAhEDEEEBAAD/ANIudRiuZwZVQqQMcgZ4ooooLamW1M//2Q=="
+            unoptimized={isGif} // GIFs should not be optimized to preserve animation
+        />
+    )
+})
 
 function PostCard({ post, dbUserId }: { post: Post, dbUserId: string | null }) {
     const { user } = useUser()
@@ -41,7 +72,7 @@ function PostCard({ post, dbUserId }: { post: Post, dbUserId: string | null }) {
         setHasLiked(post.likes.some((like) => like.userId === dbUserId))
     }, [post, dbUserId])
 
-    const handleLike = async () => {
+    const handleLike = useCallback(async () => {
         if (isLiking) return;
         try {
             setIsLiking(true)
@@ -54,9 +85,9 @@ function PostCard({ post, dbUserId }: { post: Post, dbUserId: string | null }) {
         } finally {
             setIsLiking(false)
         }
-    }
+    }, [isLiking, hasLiked, post.id, post._count.likes, post.likes, dbUserId])
 
-    const handleAddComment = async () => {
+    const handleAddComment = useCallback(async () => {
         if (isCommenting || !newComment.trim()) return
         try {
             setIsCommenting(true)
@@ -70,9 +101,9 @@ function PostCard({ post, dbUserId }: { post: Post, dbUserId: string | null }) {
         } finally {
             setIsCommenting(false)
         }
-    }
+    }, [isCommenting, newComment, post.id])
 
-    const handleDeletePost = async () => {
+    const handleDeletePost = useCallback(async () => {
         if (isDeleting) return
         try {
             setIsDeleting(true)
@@ -83,7 +114,7 @@ function PostCard({ post, dbUserId }: { post: Post, dbUserId: string | null }) {
         } finally {
             setIsDeleting(false)
         }
-    }
+    }, [isDeleting, post.id])
 
 
     return (
@@ -152,22 +183,30 @@ function PostCard({ post, dbUserId }: { post: Post, dbUserId: string | null }) {
                     {post.image && (
                         <Dialog>
                             <DialogTrigger asChild>
-                                <img
-                                    src={post.image}
-                                    alt="Post content"
-                                    className="w-full max-w-md max-h-80 object-contain rounded-lg cursor-pointer mx-auto"
-                                />
+                                <div className="w-full max-w-md mx-auto cursor-pointer">
+                                    <PostImage
+                                        src={post.image}
+                                        alt="Post content"
+                                        className="w-full max-h-80 object-contain rounded-lg"
+                                    />
+                                </div>
                             </DialogTrigger>
                             <DialogContent className="max-w-5xl max-h-[95vh] p-4 overflow-y-auto overflow-x-hidden">
                                 <DialogHeader>
                                     <DialogTitle>Image Preview</DialogTitle>
                                     <DialogClose className="absolute top-3 right-3" />
                                 </DialogHeader>
-                                <img
-                                    src={post.image}
-                                    alt="Post content"
-                                    className="w-full h-full object-contain mx-auto"
-                                />
+                                <div className="relative w-full aspect-auto">
+                                    <Image
+                                        src={post.image}
+                                        alt="Post content"
+                                        width={1200}
+                                        height={800}
+                                        className="w-full h-full object-contain mx-auto"
+                                        unoptimized={post.image.includes('giphy.com')}
+                                        priority
+                                    />
+                                </div>
                             </DialogContent>
                         </Dialog>
                     )}
@@ -259,9 +298,11 @@ function PostCard({ post, dbUserId }: { post: Post, dbUserId: string | null }) {
     )
 }
 
-export default PostCard
+// Memoize PostCard to prevent unnecessary re-renders
+export default memo(PostCard)
 
-function CommentItem({ comment, dbUserId }: { comment: Post['comments'][number], dbUserId: string | null }) {
+// Memoized CommentItem component
+const CommentItem = memo(function CommentItem({ comment, dbUserId }: { comment: Post['comments'][number], dbUserId: string | null }) {
     const isCommentAuthor = dbUserId === comment.author.id;
     const [isEditingComment, setIsEditingComment] = useState(false);
     const [editedCommentContent, setEditedCommentContent] = useState(comment.content);
@@ -333,4 +374,4 @@ function CommentItem({ comment, dbUserId }: { comment: Post['comments'][number],
             </div>
         </div>
     );
-}
+})

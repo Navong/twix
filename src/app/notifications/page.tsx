@@ -4,16 +4,18 @@ import { getNotifications, markNotificationsAsRead } from '@/action/notification
 import { Avatar, AvatarImage } from '@/components/ui/avatar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { HeartIcon, MessageCircleIcon, UserPlusIcon } from 'lucide-react'
-import React, { Suspense, useEffect, useState } from 'react'
+import React, { useEffect, useState, useMemo, memo, useCallback } from 'react'
 import { toast } from 'sonner'
 import { formatDistanceToNow } from "date-fns";
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { NotificationsSkeleton } from '@/components/skeletons/NotificationSkeleton'
+import Image from 'next/image'
 
 
 type Notifications = Awaited<ReturnType<typeof getNotifications>>
 type Notification = Notifications[number]
 
+// Memoize the icon getter to prevent re-renders
 const getNotificationIcon = (type: string) => {
   switch (type) {
     case "LIKE":
@@ -27,34 +29,95 @@ const getNotificationIcon = (type: string) => {
   }
 };
 
+// Memoized notification item component
+const NotificationItem = memo(function NotificationItem({ notification }: { notification: Notification }) {
+  return (
+    <div
+      className={`flex items-start gap-4 p-4 border-b last:border-none hover:bg-muted/10 transition-colors ${
+        !notification.read ? "bg-muted/20" : ""
+      }`}
+    >
+      <Avatar className="mt-1 ring-2 ring-muted">
+        <AvatarImage src={notification.creator.image ?? "/avatar.png"} />
+      </Avatar>
+      <div className="flex-1 space-y-1">
+        <div className="flex items-center gap-2">
+          {getNotificationIcon(notification.type)}
+          <span>
+            <span className="font-medium">
+              {notification.creator.name ?? notification.creator.username}
+            </span>{" "}
+            {notification.type === "FOLLOW"
+              ? "started following you"
+              : notification.type === "LIKE"
+                ? "liked your post"
+                : "commented on your post"}
+          </span>
+        </div>
+
+        {notification.post &&
+          (notification.type === "LIKE" || notification.type === "COMMENT") && (
+            <div className="pl-6 space-y-2">
+              <div className="text-sm text-muted-foreground rounded-lg p-3 bg-muted/10 mt-2">
+                <p>{notification.post.content}</p>
+                {notification.post.image && (
+                  <Image
+                    src={notification.post.image}
+                    alt="Post content"
+                    width={200}
+                    height={150}
+                    className="mt-2 rounded-md object-cover"
+                    unoptimized={notification.post.image.includes('giphy.com')}
+                  />
+                )}
+              </div>
+
+              {notification.type === "COMMENT" && notification.comment && (
+                <div className="text-sm p-3 bg-accent/20 rounded-lg">
+                  {notification.comment.content}
+                </div>
+              )}
+            </div>
+          )}
+
+        <p className="text-xs text-muted-foreground pl-6">
+          {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
+        </p>
+      </div>
+    </div>
+  );
+});
+
 function NotificationsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [notifications, setNotifications] = useState<Notification[]>([]);
 
-  useEffect(() => {
-    const fetchNotifications = async () => {
-      setIsLoading(true)
-      try {
-        const data = await getNotifications();
-        console.log(data)
-        setNotifications(data);
+  const fetchNotifications = useCallback(async () => {
+    setIsLoading(true)
+    try {
+      const data = await getNotifications();
+      setNotifications(data);
 
-        const unreadIds = data.filter((n) => !n.read).map((n) => n.id);
-        // Result : an array of unread notification ids
-        if (unreadIds.length > 0) await markNotificationsAsRead(unreadIds);
-        // Mark notifications as read as soon as they are fetched
-      } catch (error) {
-        toast.error(`${error}`)
-
-      } finally {
-        setIsLoading(false)
-      }
+      const unreadIds = data.filter((n) => !n.read).map((n) => n.id);
+      // Result : an array of unread notification ids
+      if (unreadIds.length > 0) await markNotificationsAsRead(unreadIds);
+      // Mark notifications as read as soon as they are fetched
+    } catch (error) {
+      toast.error(`${error}`)
+    } finally {
+      setIsLoading(false)
     }
-
-    fetchNotifications()
-
-    console.log(notifications)
   }, [])
+
+  useEffect(() => {
+    fetchNotifications()
+  }, [fetchNotifications])
+
+  // Memoize unread count calculation
+  const unreadCount = useMemo(() => 
+    notifications.filter((n) => !n.read).length, 
+    [notifications]
+  )
 
   if(isLoading) return <NotificationsSkeleton />
 
@@ -65,73 +128,24 @@ function NotificationsPage() {
           <div className='flex items-center justify-between'>
             <CardTitle>Notifications</CardTitle>
             <span className="text-xs font-medium text-muted-foreground bg-muted px-2 py-1 rounded-full">
-              {notifications.filter((n) => !n.read).length} unread
+              {unreadCount} unread
             </span>
           </div>
         </CardHeader>
         <CardContent className="p-0">
           <ScrollArea className="min-h-[100px]">
-            {notifications.length == 0 ? (
+            {notifications.length === 0 ? (
               <div className="p-4 text-center text-muted-foreground">No notifications yet</div>
             ) : (
               notifications.map((notification) => (
-                <div
-                  key={notification.id}
-                  className={`flex items-start gap-4 p-4 border-b last:border-none hover:bg-muted/10 transition-colors ${!notification.read ? "bg-muted/20" : ""
-                    }`}
-                >
-                  <Avatar className="mt-1 ring-2 ring-muted">
-                    <AvatarImage src={notification.creator.image ?? "/avatar.png"} />
-                  </Avatar>
-                  <div className="flex-1 space-y-1">
-                    <div className="flex items-center gap-2">
-                      {getNotificationIcon(notification.type)}
-                      <span>
-                        <span className="font-medium">
-                          {notification.creator.name ?? notification.creator.username}
-                        </span>{" "}
-                        {notification.type === "FOLLOW"
-                          ? "started following you"
-                          : notification.type === "LIKE"
-                            ? "liked your post"
-                            : "commented on your post"}
-                      </span>
-                    </div>
-
-                    {notification.post &&
-                      (notification.type === "LIKE" || notification.type === "COMMENT") && (
-                        <div className="pl-6 space-y-2">
-                          <div className="text-sm text-muted-foreground rounded-lg p-3 bg-muted/10 mt-2">
-                            <p>{notification.post.content}</p>
-                            {notification.post.image && (
-                              <img
-                                src={notification.post.image}
-                                alt="Post content"
-                                className="mt-2 rounded-md w-full max-w-[200px] h-auto object-cover"
-                              />
-                            )}
-                          </div>
-
-                          {notification.type === "COMMENT" && notification.comment && (
-                            <div className="text-sm p-3 bg-accent/20 rounded-lg">
-                              {notification.comment.content}
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                    <p className="text-xs text-muted-foreground pl-6">
-                      {formatDistanceToNow(new Date(notification.createdAt), { addSuffix: true })}
-                    </p>
-                  </div>
-                </div>
+                <NotificationItem key={notification.id} notification={notification} />
               ))
             )}
           </ScrollArea>
         </CardContent>
       </Card>
-    </div >
+    </div>
   )
 }
 
-export default NotificationsPage
+export default memo(NotificationsPage)
