@@ -41,13 +41,79 @@ export default async function createPost(content: string, imageData?: string | n
     }
 }
 
-export async function getPosts() {
+// Default page size for pagination
+const DEFAULT_PAGE_SIZE = 10;
+
+export async function getPosts(page: number = 1, pageSize: number = DEFAULT_PAGE_SIZE) {
     try {
-        const posts = await prisma.post.findMany({
-            orderBy: {
-                createdAt: "desc"
-                // latest post first
-            },
+        const skip = (page - 1) * pageSize;
+        
+        const [posts, totalCount] = await Promise.all([
+            prisma.post.findMany({
+                orderBy: {
+                    createdAt: "desc"
+                    // latest post first
+                },
+                skip,
+                take: pageSize,
+                include: {
+                    author: {
+                        select: {
+                            id: true,
+                            name: true,
+                            username: true,
+                            image: true
+                        }
+                    },
+                    comments: {
+                        include: {
+                            author: {
+                                select: {
+                                    id: true,
+                                    name: true,
+                                    username: true,
+                                    image: true
+                                }
+                            }
+                        },
+                        orderBy: {
+                            createdAt: "desc"
+                        },
+                        take: 3 // Only load first 3 comments initially for performance
+                    },
+                    likes: {
+                        select: {
+                            userId: true
+                        }
+                    },
+                    _count: {
+                        select: {
+                            comments: true,
+                            likes: true
+                        }
+                    }
+                }
+            }),
+            prisma.post.count()
+        ]);
+        
+        return posts
+    } catch (error) {
+        console.log("Error in getPosts", error);
+        throw new Error("Failed to fetch posts")
+    }
+}
+
+// Get more comments for a specific post (for "load more" functionality)
+export async function getPostComments(postId: string, page: number = 1, pageSize: number = 10) {
+    try {
+        const skip = (page - 1) * pageSize;
+        
+        const comments = await prisma.comment.findMany({
+            where: { postId },
+            orderBy: { createdAt: "desc" },
+            skip,
+            take: pageSize,
             include: {
                 author: {
                     select: {
@@ -56,39 +122,14 @@ export async function getPosts() {
                         username: true,
                         image: true
                     }
-                },
-                comments: {
-                    include: {
-                        author: {
-                            select: {
-                                id: true,
-                                name: true,
-                                username: true,
-                                image: true
-                            }
-                        }
-                    },
-                    orderBy: {
-                        createdAt: "desc"
-                    }
-                },
-                likes: {
-                    select: {
-                        userId: true
-                    }
-                },
-                _count: {
-                    select: {
-                        comments: true,
-                        likes: true
-                    }
                 }
             }
-        })
-        return posts
+        });
+        
+        return comments;
     } catch (error) {
-        console.log("Error in getPosts", error);
-        throw new Error("Failed to fetch posts")
+        console.log("Error in getPostComments", error);
+        throw new Error("Failed to fetch comments");
     }
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useUser } from '@clerk/nextjs';
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback, memo } from 'react'
 import { Card, CardContent } from './ui/card';
 import { Avatar } from './ui/avatar';
 import { AvatarImage } from '@radix-ui/react-avatar';
@@ -10,11 +10,20 @@ import { Button } from './ui/button';
 import { ImageIcon, Loader2Icon, SendIcon } from 'lucide-react';
 import createPost, { editPost } from '@/action/post.action';
 import { toast } from 'sonner';
-import ImageUpload from './ImagePicker';
 import Image from 'next/image';
 import { fileToBase64 } from '@/lib/utils';
-import GifPicker from './GifPicker';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
+import dynamic from 'next/dynamic';
+
+// Dynamically import heavy components - they're only needed when user clicks buttons
+const GifPicker = dynamic(() => import('./GifPicker'), {
+    loading: () => <div className="animate-pulse h-64 bg-muted rounded-lg" />,
+    ssr: false, // GifPicker uses browser APIs
+});
+
+const ImageUpload = dynamic(() => import('./ImagePicker'), {
+    loading: () => <div className="animate-pulse h-32 bg-muted rounded-lg" />,
+});
 
 interface CreatePostProps {
     mode?: 'create' | 'edit';
@@ -48,7 +57,7 @@ function CreatePost({ mode = 'create', postId, initialContent = "", initialImage
         setGifUrl(initialGifUrl);
     }, [initialGifUrl]);
 
-    const handleSubmit = async () => {
+    const handleSubmit = useCallback(async () => {
         if (!content.trim() && !imageFile && !gifUrl && !existingImageUrl) return;
 
         setIsPosting(true);
@@ -93,7 +102,7 @@ function CreatePost({ mode = 'create', postId, initialContent = "", initialImage
         } finally {
             setIsPosting(false);
         }
-    };
+    }, [content, imageFile, gifUrl, existingImageUrl, mode, postId, onDone]);
 
 
     return (
@@ -115,11 +124,13 @@ function CreatePost({ mode = 'create', postId, initialContent = "", initialImage
 
                     {existingImageUrl && !gifUrl && !imageFile && (
                         <div className="relative border rounded-lg p-4 space-y-2">
-                            <img
+                            <Image
                                 src={existingImageUrl}
                                 alt="Image Preview"
                                 width={200}
                                 height={200}
+                                className="object-contain"
+                                unoptimized={existingImageUrl.includes('giphy.com')}
                             />
                             <Button
                                 type="button"
@@ -136,11 +147,13 @@ function CreatePost({ mode = 'create', postId, initialContent = "", initialImage
 
                     {gifUrl && !imageFile && (
                         <div className="relative border rounded-lg p-4 space-y-2">
-                            <img
+                            <Image
                                 src={gifUrl}
                                 alt="GIF Preview"
                                 width={200}
                                 height={200}
+                                className="object-contain"
+                                unoptimized // GIFs should not be optimized to preserve animation
                             />
                             <Button
                                 type="button"
@@ -252,4 +265,4 @@ function CreatePost({ mode = 'create', postId, initialContent = "", initialImage
     )
 }
 
-export default CreatePost
+export default memo(CreatePost)

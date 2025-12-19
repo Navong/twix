@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, memo } from 'react';
 import { getProfileByUsername, getUserPosts, updateProfile } from '@/action/profile.action';
 import { toggleFollow } from '@/action/user.action';
 import { SignInButton, useUser } from '@clerk/nextjs';
@@ -48,7 +48,7 @@ function ProfilePageClient({ user, posts, likedPosts, isFollowing: initialIsFoll
         website: user.website || "",
     });
 
-    const handleFollow = async () => {
+    const handleFollow = useCallback(async () => {
         if (!currentUser || !currentUser.id) return;
         setIsUpdatingFollow(true);
         try {
@@ -59,11 +59,15 @@ function ProfilePageClient({ user, posts, likedPosts, isFollowing: initialIsFoll
         } finally {
             setIsUpdatingFollow(false);
         }
-    };
+    }, [currentUser, user.id, isFollowing]);
 
-    const formattedDate = format(new Date(user.createdAt), "MMMM yyyy");
-    const handleEditSubmit = async () => {
-        // setIsSaving(true);
+    // Memoize formatted date
+    const formattedDate = useMemo(() => 
+        format(new Date(user.createdAt), "MMMM yyyy"), 
+        [user.createdAt]
+    );
+    
+    const handleEditSubmit = useCallback(async () => {
         try {
             const formData = new FormData();
             Object.entries(editForm).forEach(([key, value]) => {
@@ -71,8 +75,6 @@ function ProfilePageClient({ user, posts, likedPosts, isFollowing: initialIsFoll
             });
 
             const result = await updateProfile(formData);
-
-            console.log("Update result:", result); // Debug log
 
             if (result?.success) {
                 toast.success("Profile updated successfully");
@@ -83,14 +85,15 @@ function ProfilePageClient({ user, posts, likedPosts, isFollowing: initialIsFoll
         } catch (error) {
             console.error("Error updating profile:", error);
             toast.error("An error occurred while updating profile");
-        } finally {
-            // setIsSaving(false);
         }
-    };
+    }, [editForm]);
 
-    const isOwnProfile =
+    // Memoize isOwnProfile check
+    const isOwnProfile = useMemo(() =>
         currentUser?.username === user.username ||
-        currentUser?.emailAddresses[0].emailAddress.split("@")[0] === user.username;
+        currentUser?.emailAddresses[0].emailAddress.split("@")[0] === user.username,
+        [currentUser?.username, currentUser?.emailAddresses, user.username]
+    );
 
     return (
         <div className="mx-auto">
@@ -265,4 +268,4 @@ function ProfilePageClient({ user, posts, likedPosts, isFollowing: initialIsFoll
     );
 }
 
-export default ProfilePageClient;
+export default memo(ProfilePageClient);

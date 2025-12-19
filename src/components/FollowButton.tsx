@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from 'react'
+import React, { useState, useCallback, memo } from 'react'
 import { Button } from './ui/button'
 import { toggleFollow } from '@/action/user.action';
 import { Loader2Icon } from 'lucide-react';
@@ -9,7 +9,8 @@ import { toast } from 'sonner';
 
 function FollowButton({ userId }: { userId: string }) {
   const [isLoading, setIsLoading] = useState(false);
-  const handleFollow = async () => {
+  
+  const handleFollow = useCallback(async () => {
     setIsLoading(true);
 
     try {
@@ -20,7 +21,7 @@ function FollowButton({ userId }: { userId: string }) {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [userId]);
 
   return (
     <Button
@@ -35,4 +36,4 @@ function FollowButton({ userId }: { userId: string }) {
   );
 }
 
-export default FollowButton
+export default memo(FollowButton)
